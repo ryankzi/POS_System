@@ -1,9 +1,13 @@
 #include <iostream>
+#include <windows.h> // ДОБАВЕНО ЗА КИРИЛИЦАТА
 #include "InventoryManager.h"
 #include "Transaction.h"
 
 int main() {
-    InventoryManager inventory;
+    SetConsoleOutputCP(65001); 
+    SetConsoleCP(65001);
+
+   InventoryManager inventory;
 
     // 1. ДОБАВЯНЕ НА ПРОДУКТИ (Функционалност 1 & 2)
     // Параметри: ID, Име, Цена, Категория, Тегло, Количество, Аларма при X бройки
