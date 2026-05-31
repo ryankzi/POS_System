@@ -1,124 +1,46 @@
 #include <iostream>
-#include <string>
-#include <vector>
-#include <map>
-#include <memory>
-#include <iomanip>
-
-using namespace std;
-
-class BaseProduct {
-protected:
-    string id;
-    string name;
-    double price;
-
-public:
-    BaseProduct(string id, string name, double price) 
-        : id(id), name(name), price(price) {}
-    
-    virtual ~BaseProduct() = default;
-
-    string getId() const { return id; }
-    string getName() const { return name; }
-    double getPrice() const { return price; }
-
-    virtual string getDetails() const = 0; 
-};
-
-class PhysicalProduct : public BaseProduct {
-private:
-    double weight;
-    int stockQuantity;
-
-public:
-    PhysicalProduct(string id, string name, double price, double weight, int stockQuantity)
-        : BaseProduct(id, name, price), weight(weight), stockQuantity(stockQuantity) {}
-
-    int getStockQuantity() const { return stockQuantity; }
-
-    bool reduceStock(int quantity) {
-        if (stockQuantity >= quantity) {
-            stockQuantity -= quantity;
-            return true;
-        }
-        return false;
-    }
-
-    string getDetails() const override {
-        return name + " (ID: " + id + ", Weight: " + to_string(weight).substr(0, 4) + "kg) - Stock: " + to_string(stockQuantity);
-    }
-};
-
-class InventoryManager {
-private:
-    vector<shared_ptr<PhysicalProduct>> products;
-
-public:
-    void addProduct(shared_ptr<PhysicalProduct> product) {
-        products.push_back(product);
-        cout << "Successfully added product: " << product->getName() << endl;
-    }
-
-    void displayInventory() const {
-        cout << "\n--- Current Inventory ---\n";
-        for (const auto& p : products) {
-            cout << p->getDetails() << " | Price: " << fixed << setprecision(2) << p->getPrice() << " lv.\n";
-        }
-        cout << "----------------------\n";
-    }
-};
-
-class Transaction {
-private:
-    map<shared_ptr<PhysicalProduct>, int> items;
-    double totalAmount;
-
-public:
-    Transaction() : totalAmount(0.0) {}
-
-    void addItem(shared_ptr<PhysicalProduct> product, int quantity) {
-        if (product->reduceStock(quantity)) {
-            items[product] += quantity;
-            totalAmount += product->getPrice() * quantity;
-            cout << "Added to cart: " << quantity << "x " << product->getName() << endl;
-        } else {
-            cout << "Error: Not enough stock for " << product->getName() << endl;
-        }
-    }
-
-    void printReceipt() const {
-        cout << "\n=== RECEIPT ===\n";
-        for (const auto& pair : items) {
-            auto p = pair.first;
-            int qty = pair.second;
-            cout << p->getName() << " x" << qty << " - " << fixed << setprecision(2) << (p->getPrice() * qty) << " lv.\n";
-        }
-        cout << "----------------------\n";
-        cout << "TOTAL TO PAY: " << fixed << setprecision(2) << totalAmount << " lv.\n";
-        cout << "======================\n\n";
-    }
-};
+#include "InventoryManager.h"
+#include "Transaction.h"
 
 int main() {
     InventoryManager inventory;
 
-    auto apple = make_shared<PhysicalProduct>("P001", "Apples", 2.50, 1.0, 50);
-    auto milk = make_shared<PhysicalProduct>("P002", "Milk", 3.20, 1.0, 20);
+    // 1. ДОБАВЯНЕ НА ПРОДУКТИ (Функционалност 1 & 2)
+    // Параметри: ID, Име, Цена, Категория, Тегло, Количество, Аларма при X бройки
+    auto milk = std::make_shared<PhysicalProduct>("P01", "Мляко 1Л", 3.20, "Млечни", 1.0, 15, 5);
+    auto bread = std::make_shared<PhysicalProduct>("P02", "Хляб Добруджа", 1.80, "Печива", 0.5, 20, 10);
+    auto cheese = std::make_shared<PhysicalProduct>("P03", "Сирене 400гр", 8.50, "Млечни", 0.4, 3, 5); // Това ще светне като "Low Stock"
 
-    inventory.addProduct(apple);
     inventory.addProduct(milk);
+    inventory.addProduct(bread);
+    inventory.addProduct(cheese);
 
     inventory.displayInventory();
 
-    Transaction currentTransaction;
-    
-    currentTransaction.addItem(apple, 5);  
-    currentTransaction.addItem(milk, 25);  
-    currentTransaction.addItem(milk, 2);   
+    // 2. ТЪРСЕНЕ И ФИЛТРИРАНЕ (Функционалност 4)
+    std::cout << "\n--- Търсене в категория 'Млечни' ---\n";
+    auto dairyItems = inventory.filterByCategory("Млечни");
+    for (const auto& item : dairyItems) {
+        std::cout << "Намерено: " << item->getName() << "\n";
+    }
 
-    currentTransaction.printReceipt();
-    inventory.displayInventory();
+    // 3. ЗАРЕЖДАНЕ НА СКЛАД (Функционалност 3)
+    bread->restock(10); // Доставяме още 10 хляба
+
+    // 4. ТРАНЗАКЦИЯ И КАЛИЧНОСТИ (Функционалност 5)
+    Transaction cart;
+    cart.addItem(milk, 2);      // Успешно (остават 13)
+    cart.addItem(cheese, 2);    // Успешно (остава 1 - ще задейства алармата после)
+    cart.addItem(bread, 50);    // Грешка: Имаме само 30 хляба
+
+    // 5. ОТСТЪПКИ (Функционалност 7)
+    cart.applyDiscount(10.0); // 10% намаление на сметката
+
+    // 6. КАСОВА БЕЛЕЖКА И ДДС (Функционалност 6)
+    cart.printReceipt();
+
+    // 7. СИСТЕМА ЗА НИСКА НАЛИЧНОСТ (Функционалност 8)
+    inventory.checkLowStockAlerts();
 
     return 0;
 }
